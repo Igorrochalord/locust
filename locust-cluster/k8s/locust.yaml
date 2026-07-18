@@ -1,0 +1,147 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: load-test
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: locust-master
+  namespace: load-test
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: locust
+      role: master
+
+  template:
+    metadata:
+      labels:
+        app: locust
+        role: master
+
+    spec:
+      containers:
+        - name: locust-master
+          image: seu-registry/locust-project:1.0.0
+          imagePullPolicy: Always
+
+          args:
+            - "-f"
+            - "/mnt/locust/locustfile.py"
+            - "--master"
+            - "--master-bind-host"
+            - "0.0.0.0"
+            - "--master-bind-port"
+            - "5557"
+            - "--web-host"
+            - "0.0.0.0"
+            - "--web-port"
+            - "8089"
+
+          env:
+            - name: TARGET_HOST
+              value: "https://hml.exemplo.com"
+
+          ports:
+            - name: web
+              containerPort: 8089
+
+            - name: master
+              containerPort: 5557
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: web
+            initialDelaySeconds: 5
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: web
+            initialDelaySeconds: 15
+            periodSeconds: 20
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: locust-master
+  namespace: load-test
+spec:
+  type: ClusterIP
+
+  selector:
+    app: locust
+    role: master
+
+  ports:
+    - name: web
+      port: 8089
+      targetPort: web
+
+    - name: master
+      port: 5557
+      targetPort: master
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: locust-worker
+  namespace: load-test
+spec:
+  replicas: 4
+
+  selector:
+    matchLabels:
+      app: locust
+      role: worker
+
+  template:
+    metadata:
+      labels:
+        app: locust
+        role: worker
+
+    spec:
+      containers:
+        - name: locust-worker
+          image: seu-registry/locust-project:1.0.0
+          imagePullPolicy: Always
+
+          args:
+            - "-f"
+            - "/mnt/locust/locustfile.py"
+            - "--worker"
+            - "--master-host"
+            - "locust-master"
+            - "--master-port"
+            - "5557"
+
+          env:
+            - name: TARGET_HOST
+              value: "https://hml.exemplo.com"
+
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+
+            limits:
+              cpu: "2"
+              memory: "2Gi"

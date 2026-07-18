@@ -1,0 +1,7 @@
+[project]
+name = "locust-cluster"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = [
+    "locust>=2.34.0",
+]
